@@ -1,0 +1,1 @@
+{ "entry": ["shop/index.js"], "project": ["shop/**/*.js"] }

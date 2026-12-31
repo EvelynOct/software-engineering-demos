@@ -1,0 +1,6 @@
+{
+  "name": "beyond-the-linter",
+  "private": true,
+  "type": "module",
+  "main": "shop/index.js"
+}
