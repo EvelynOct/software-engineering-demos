@@ -22,3 +22,7 @@ Open the pages in a browser and set the window to 360 × 640 in the developer to
 Everything stays in that browser. Nothing is sent anywhere, and nobody types a name. Use the same phone for everyone.
 
 Add `?example` to the address to see the results with made-up taps.
+
+## After the test
+
+Six people used the test page. All of them used the status filter (33 taps), and nobody used the search. `after-test/index.html` is the new version: the filter comes first, it is bigger and shows numbers, and the search is a small button. You can [open it online](https://evelynoct.github.io/software-engineering-demos/09-table-to-cards/after-test/).
