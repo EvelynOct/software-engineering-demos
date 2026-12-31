@@ -22,3 +22,13 @@ Stryker also saves a report you can open in a browser: `02-tests-that-miss/repor
 - `sale.js`: the code. It is the same before and after.
 - `before.test.js`: three tests with 100% coverage
 - `after.test.js`: the same three tests, plus the three that were missing
+
+## A second example: the missing path
+
+A search text is built from three optional filters. Two tests give 100% branch coverage, but one combination is wrong. The files are in `missing-path/`.
+
+| Command | Result |
+| --- | --- |
+| `npm run 02:path:coverage` | 2 tests pass, 100% branch coverage |
+| `npm run 02:path:before` | 1 of 7 tests fails and shows the bug |
+| `npm run 02:path:after` | 7 tests pass |
