@@ -11,11 +11,21 @@
     "01:before": "node 01-invisible-character/start.js before",
     "01:after": "node 01-invisible-character/start.js after",
     "01:test:before": "node 01-invisible-character/run-tests.js before",
-    "01:test:after": "node 01-invisible-character/run-tests.js after"
+    "01:test:after": "node 01-invisible-character/run-tests.js after",
+    "02:coverage:before": "vitest run --coverage --config 02-tests-that-miss/vitest.before.config.js",
+    "02:coverage:after": "vitest run --coverage --config 02-tests-that-miss/vitest.after.config.js",
+    "02:stryker:before": "stryker run 02-tests-that-miss/stryker.before.config.js",
+    "02:stryker:after": "stryker run 02-tests-that-miss/stryker.after.config.js"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "express": "^5.3.0",
     "helmet": "^9.0.0"
+  },
+  "devDependencies": {
+    "@stryker-mutator/core": "^10.3.0",
+    "@stryker-mutator/vitest-runner": "^10.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "vitest": "^5.1.2"
   }
 }

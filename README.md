@@ -5,6 +5,7 @@ Small demos for my blog, [Break, Fix, Learn](https://breakfixlearn.blogspot.com)
 | Folder | Topic |
 | --- | --- |
 | [01-invisible-character](./01-invisible-character) | Security: a character you can't see that crashes an API |
+| [02-tests-that-miss](./02-tests-that-miss) | TDD: tests with 100% coverage that still miss mistakes |
 
 ## Setup
 
