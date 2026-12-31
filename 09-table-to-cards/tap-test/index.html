@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tap test</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.4 Arial,sans-serif;color:#1d2433;background:#f4f6fa}
+main{max-width:430px;margin:auto}
+.pad{padding:16px}
+h1{font-size:22px;margin:0 0 10px}h2{font-size:18px;margin:28px 0 8px}
+.task{position:sticky;top:0;z-index:2;background:#1d2433;color:#fff;padding:12px 16px;font-weight:bold}
+.muted,.row span:first-child{color:#5b6577}
+.card{background:#fff;border:1px solid #d9dee7;border-radius:10px;margin:12px;padding:14px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.name{font-size:17px;font-weight:bold}
+.badge{border:1px solid;border-radius:99px;padding:1px 9px;font-size:13px;font-weight:bold;white-space:nowrap}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.compact{margin:10px 12px;padding:12px 14px}.compact .line{font-size:14px;margin-top:5px}
+button{min-height:48px;border:1px solid #b9c1cf;background:#fff;color:inherit;border-radius:6px;padding:10px 14px;font:inherit;font-weight:bold}
+.card button{width:100%;margin-top:8px}
+.main{background:#1d2433;color:#fff;width:100%}
+.scale{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:12px 0}.scale button{padding:0}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+/* As wide as the list in the test, so every tap lands on the same place. */
+.heat{position:relative;margin:0 -16px;border:solid #b9c1cf;border-width:1px 0;overflow:hidden;background:#f4f6fa}
+.heat canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+table{border-collapse:collapse;width:100%;background:#fff;margin-top:10px}th,td{border:1px solid #d9dee7;padding:7px 8px;text-align:left;font-size:14px}
+.example{background:#fff3cd;border:2px dashed #b26a00;padding:10px 14px;font-weight:bold}
+.legend{height:12px;border-radius:6px;background:linear-gradient(90deg,#2b6cff,#22c55e,#facc15,#ef4444);margin:10px 0 2px}
+</style>
+<main id="app"></main>
+<script>
+// A small usability test for one phone. It saves taps, times and ease scores in this browser only.
+// Nothing is sent anywhere, and nobody has to type a name.
+const app = document.getElementById('app');
+const LISTS = [
+  [
+    ['Volt Shoes', 'hello@volt.example', '12 Jan to 12 Jun', '4 of 6', '92%', '0.8', 'Good'],
+    ['Kite Sandals', 'info@kite.example', '20 Jan to 20 Jul', '5 of 5', '100%', '0.2', 'Good'],
+    ['Moss Slippers', 'mail@moss.example', '1 Mar to 1 Sep', '3 of 7', '68%', '1.5', 'Watch'],
+    ['Pine Boots', 'team@pine.example', '3 Feb to 3 Aug', '2 of 8', '41%', '2.4', 'At risk'],
+    ['Fern Flats', 'fern@fern.example', '15 Jan to 15 Jul', '6 of 9', '88%', '0.9', 'Good'],
+    ['Reed Loafers', 'hi@reed.example', '9 Feb to 9 Aug', '4 of 5', '90%', '0.7', 'Good'],
+  ],
+  [
+    ['Opal Heels', 'hello@opal.example', '8 Jan to 8 Jun', '3 of 5', '91%', '0.6', 'Good'],
+    ['Birch Clogs', 'info@birch.example', '2 Feb to 2 Aug', '7 of 7', '100%', '0.3', 'Good'],
+    ['Lark Pumps', 'mail@lark.example', '5 Mar to 5 Sep', '2 of 6', '70%', '1.4', 'Watch'],
+    ['Dune Trainers', 'team@dune.example', '9 Jan to 9 Jul', '1 of 6', '35%', '2.9', 'At risk'],
+    ['Sage Sneakers', 'hi@sage.example', '4 Feb to 4 Aug', '5 of 8', '86%', '1.0', 'Good'],
+    ['Wren Oxfords', 'team@wren.example', '6 Jan to 6 Jul', '4 of 6', '89%', '0.8', 'Good'],
+  ],
+];
+const TASKS = [
+  { name: 'Find a supplier at risk', text: () => 'Open the supplier that is at risk.', target: 3 },
+  { name: 'Find who delivered everything', text: () => 'Open the supplier that has delivered everything.', target: 1 },
+  { name: 'Find an email address', text: (list) => `Tap the email address of ${list[4][0]}.`, target: 4, email: true },
+];
+const LABELS = ['Contract', 'Deliveries', 'On time', 'Returns per order', 'Status'];
+const VERSIONS = { cards: 'Simple cards', compact: 'Compact cards' };
+const TONE = { Good: '#1b6e3c', Watch: '#8a5a00', 'At risk': '#b3261e' };
+const badge = (s) => `<span class="badge" data-part="status" style="color:${TONE[s]};border-color:${TONE[s]}">${s}</span>`;
+
+const isExample = new URLSearchParams(location.search).has('example');
+const KEY = 'tap-test-v1';
+let people = [];
+try {
+  people = JSON.parse(localStorage.getItem(KEY)) ?? [];
+} catch {}
+const save = () => {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(people));
+  } catch {
+    alertBox = 'This browser does not allow saving. Do not close the page before you write down the results.';
+  }
+};
+let alertBox = '';
+
+function listHtml(version, list) {
+  if (version === 'cards') {
+    return list
+      .map(
+        (s, i) => `<div class="card" data-card="${i}"><div class="name" data-part="name">${s[0]}</div><div class="muted" data-part="email">${s[1]}</div>${s
+          .slice(2)
+          .map((v, n) => `<div class="row" data-part="${n === 4 ? 'status' : 'values'}"><span>${LABELS[n]}</span><span>${n === 4 ? badge(v) : v}</span></div>`)
+          .join('')}<button data-part="Details button" data-open>Details</button></div>`,
+      )
+      .join('');
+  }
+  return list
+    .map(
+      (s, i) => `<div class="card compact" role="button" tabindex="0" data-card="${i}" data-open><div class="top"><span class="name" data-part="name">${s[0]}</span>${badge(s[6])}</div>
+<div class="line muted" data-part="values">${s[2]}</div><div class="line" data-part="values">${s[3]} delivered · On time ${s[4]} · Returns ${s[5]}</div></div>`,
+    )
+    .join('');
+}
+
+function home() {
+  const next = people.length + 1;
+  const first = next % 2 ? 'cards' : 'compact';
+  app.innerHTML = `<div class="pad"><h1>Tap test</h1>${alertBox ? `<p class="example">${alertBox}</p>` : ''}
+<p>Two designs of the same list, three small tasks each. We are testing the design, not you.</p>
+<p class="muted">This phone saves where you tap and how long each task takes. It stays on this phone, without your name.</p>
+<button class="main" id="go">Start person ${next}</button>
+<div class="actions"><button id="results">Results (${people.length} ${people.length === 1 ? 'person' : 'people'})</button></div></div>`;
+  document.getElementById('go').onclick = () => run([first, first === 'cards' ? 'compact' : 'cards']);
+  document.getElementById('results').onclick = results;
+}
+
+async function run(order) {
+  const person = { tasks: [] };
+  for (const [round, version] of order.entries()) {
+    for (const task of TASKS) {
+      const result = await doTask(version, LISTS[round], task);
+      result.ease = await askEase();
+      person.tasks.push(result);
+    }
+  }
+  people.push(person); // saved only when the person finished everything
+  save();
+  app.innerHTML = '<div class="pad"><h1>Done, thank you!</h1><p>Please give the phone back.</p><button class="main" id="home">Next person</button></div>';
+  document.getElementById('home').onclick = home;
+}
+
+function doTask(version, list, task) {
+  return new Promise((resolve) => {
+    const taps = [];
+    let wrong = 0;
+    app.innerHTML = `<div class="pad"><p class="muted">${VERSIONS[version]}</p><h1>${task.text(list)}</h1><button class="main" id="ready">I am ready</button></div>`;
+    document.getElementById('ready').onclick = () => {
+      const start = performance.now();
+      const finish = (worked) => resolve({ version, task: task.name, worked, seconds: Math.round((performance.now() - start) / 100) / 10, wrong, taps });
+      const showList = () => {
+        app.innerHTML = `<div class="task">${task.text(list)}</div><div id="list">${listHtml(version, list)}</div><div class="pad"><button id="stop">I can not find it</button></div>`;
+        window.scrollTo(0, 0);
+        document.getElementById('stop').onclick = () => finish(false);
+        document.getElementById('list').onclick = (event) => {
+          const card = event.target.closest('[data-card]');
+          if (!card) {
+            wrong++;
+            return;
+          }
+          const index = Number(card.dataset.card);
+          const box = card.getBoundingClientRect();
+          const part = event.target.closest('[data-part]')?.dataset.part ?? 'empty space';
+          taps.push({ card: index, part, x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height });
+          const right = index === task.target;
+          if (task.email && right && part === 'email') return finish(true);
+          if (!event.target.closest('[data-open]')) {
+            wrong++; // a tap on something that does nothing
+            return;
+          }
+          if (!right) wrong++;
+          if (right && !task.email) return finish(true);
+          showDetail(index);
+        };
+      };
+      const showDetail = (index) => {
+        const s = list[index];
+        app.innerHTML = `<div class="task">${task.text(list)}</div><div class="card"><div class="name">${s[0]}</div><p><button id="email">${s[1]}</button></p>${LABELS.map((l, i) => `<div class="row"><span>${l}</span><span>${s[i + 2]}</span></div>`).join('')}</div><div class="pad"><button id="back">Back to the list</button></div>`;
+        window.scrollTo(0, 0);
+        document.getElementById('back').onclick = showList;
+        document.getElementById('email').onclick = () => (task.email && index === task.target ? finish(true) : wrong++);
+      };
+      showList();
+    };
+  });
+}
+
+function askEase() {
+  return new Promise((resolve) => {
+    app.innerHTML = `<div class="pad"><h1>How easy or difficult was that?</h1><div class="scale">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button>${n}</button>`).join('')}</div><div class="top muted"><span>1 very difficult</span><span>7 very easy</span></div></div>`;
+    app.querySelector('.scale').onclick = (event) => event.target.closest('button') && resolve(Number(event.target.textContent));
+  });
+}
+
+const median = (numbers) => {
+  const s = [...numbers].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : Math.round(((s[m - 1] + s[m]) / 2) * 10) / 10;
+};
+
+function drawHeat(box, taps) {
+  const width = box.clientWidth;
+  const height = box.clientHeight;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const cards = [...box.querySelectorAll('[data-card]')];
+  const strength = Math.max(0.22, 0.6 / Math.sqrt(Math.max(1, taps.length / 8)));
+  for (const tap of taps) {
+    const card = cards[tap.card];
+    const x = card.offsetLeft + tap.x * card.offsetWidth;
+    const y = card.offsetTop + tap.y * card.offsetHeight;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 30);
+    g.addColorStop(0, `rgba(0,0,0,${strength})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - 30, y - 30, 60, 60);
+  }
+  // Step 2: turn "how dark" into a color, from blue (few taps) to red (many taps).
+  const colors = [[43, 108, 255], [34, 197, 94], [250, 204, 21], [239, 68, 68]];
+  const image = ctx.getImageData(0, 0, width, height);
+  for (let i = 0; i < image.data.length; i += 4) {
+    const heat = image.data[i + 3] / 255;
+    if (heat < 0.03) {
+      image.data[i + 3] = 0;
+      continue;
+    }
+    const at = Math.min(2.999, heat * 3.3);
+    const n = Math.floor(at);
+    for (let c = 0; c < 3; c++) image.data[i + c] = colors[n][c] + (colors[n + 1][c] - colors[n][c]) * (at - n);
+    image.data[i + 3] = Math.min(200, 90 + heat * 200);
+  }
+  ctx.putImageData(image, 0, 0);
+  box.append(canvas);
+}
+
+function results() {
+  const data = isExample ? examplePeople() : people;
+  const all = data.flatMap((p) => p.tasks);
+  app.innerHTML = `<div class="pad"><h1>Results</h1>${isExample ? '<p class="example">Example: these taps are made up. No real people.</p>' : ''}
+<p>${data.length} ${data.length === 1 ? 'person' : 'people'}</p><div id="versions"></div>
+<div class="actions"><button id="home">Back</button>${isExample ? '' : '<button id="download">Download results</button><button id="clear">Delete all results</button>'}</div></div>`;
+  for (const [version, title] of Object.entries(VERSIONS)) {
+    const tasks = all.filter((t) => t.version === version);
+    const taps = tasks.flatMap((t) => t.taps);
+    const parts = {};
+    for (const t of taps) parts[t.part] = (parts[t.part] ?? 0) + 1;
+    const section = document.createElement('section');
+    section.dataset.version = version;
+    section.innerHTML = `<h2>${title}</h2><div class="heat">${listHtml(version, LISTS[0])}</div><div class="legend"></div><div class="top muted"><span>few taps</span><span>many taps</span></div>
+<table><tr><th>Tapped on</th><th>Taps</th></tr>${Object.entries(parts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<tr><td>${k}</td><td>${n}</td></tr>`).join('') || '<tr><td colspan="2">No taps yet</td></tr>'}</table>
+<table><tr><th>Task</th><th>Worked</th><th>Seconds (median)</th><th>Wrong taps</th><th>Ease 1 to 7</th></tr>${TASKS.map(({ name }) => {
+      const t = tasks.filter((x) => x.task === name);
+      if (!t.length) return `<tr><td>${name}</td><td colspan="4">No results yet</td></tr>`;
+      return `<tr><td>${name}</td><td>${t.filter((x) => x.worked).length} of ${t.length}</td><td>${median(t.map((x) => x.seconds))}</td><td>${t.reduce((sum, x) => sum + x.wrong, 0)}</td><td>${(t.reduce((sum, x) => sum + x.ease, 0) / t.length).toFixed(1)}</td></tr>`;
+    }).join('')}</table>`;
+    document.getElementById('versions').append(section);
+    const heat = section.querySelector('.heat');
+    heat.inert = true; // only a picture here, nothing to press
+    drawHeat(heat, taps);
+  }
+  document.getElementById('home').onclick = home;
+  if (isExample) return;
+  document.getElementById('download').onclick = () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(people, null, 2)], { type: 'application/json' }));
+    link.download = 'tap-test-results.json';
+    link.click();
+  };
+  document.getElementById('clear').onclick = (event) => {
+    if (event.target.dataset.sure) {
+      people = [];
+      save();
+      home();
+      return;
+    }
+    event.target.dataset.sure = 'yes';
+    event.target.textContent = 'Tap again to delete everything';
+  };
+}
+
+// Made-up taps, only to show what a heat map looks like: open index.html?example
+function examplePeople() {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const near = (v, spread) => Math.min(0.97, Math.max(0.03, v + (random() - 0.5) * spread));
+  const tap = (card, part, x, y) => ({ card, part, x: near(x, 0.16), y: near(y, 0.05) });
+  return Array.from({ length: 6 }, (_, i) => ({
+    tasks: TASKS.flatMap((task, n) => {
+      const button = tap(task.target, 'Details button', 0.5, 0.88);
+      const tries = i % 3 === 2 ? [] : [n === 0 ? tap(task.target, 'status', 0.86, 0.71) : tap(task.target, 'name', 0.2, 0.08)];
+      const email = tap(task.target, 'email', 0.25, 0.15);
+      const compact = n === 0 ? tap(task.target, 'status', 0.86, 0.2) : tap(task.target, 'name', 0.22, 0.2);
+      return [
+        { version: 'cards', task: task.name, worked: true, seconds: 9 + n + i, wrong: task.email ? 0 : tries.length, ease: 5, taps: task.email ? [email] : [...tries, button] },
+        { version: 'compact', task: task.name, worked: true, seconds: 5 + n + i, wrong: 0, ease: 6, taps: [compact] },
+      ];
+    }),
+  }));
+}
+
+if (isExample) results();
+else home();
+</script>
+</html>
