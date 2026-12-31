@@ -15,7 +15,29 @@
     "02:coverage:before": "vitest run --coverage --config 02-tests-that-miss/vitest.before.config.js",
     "02:coverage:after": "vitest run --coverage --config 02-tests-that-miss/vitest.after.config.js",
     "02:stryker:before": "stryker run 02-tests-that-miss/stryker.before.config.js",
-    "02:stryker:after": "stryker run 02-tests-that-miss/stryker.after.config.js"
+    "02:stryker:after": "stryker run 02-tests-that-miss/stryker.after.config.js",
+    "02:path:coverage": "vitest run --coverage --config 02-tests-that-miss/missing-path/vitest.config.js two-tests",
+    "02:path:before": "node 02-tests-that-miss/missing-path/run.js before",
+    "02:path:after": "node 02-tests-that-miss/missing-path/run.js after",
+    "03:red": "node 03-test-first/run.js 1-red",
+    "03:green": "node 03-test-first/run.js 2-green",
+    "03:refactor": "node 03-test-first/run.js 3-refactor",
+    "03:watch": "vitest watch 03-test-first/returns.test.js",
+    "03:gate": "vitest run --coverage --config 03-test-first/gate.config.js",
+    "04": "node 04-one-job-per-class/run.js",
+    "04:test": "vitest run 04-one-job-per-class",
+    "05:lint": "cd 05-beyond-the-linter && eslint shop",
+    "05:cycles": "cd 05-beyond-the-linter && depcruise --config depcruise.config.cjs shop",
+    "05:unused": "cd 05-beyond-the-linter && knip --no-progress",
+    "05:hotspots": "node 05-beyond-the-linter/hotspots.js",
+    "06": "node 06-overdue-tasks/run.js",
+    "06:test": "vitest run 06-overdue-tasks",
+    "07:test": "vitest run 07-switch-to-strategy",
+    "07:complexity": "eslint -c 07-switch-to-strategy/eslint.config.js 07-switch-to-strategy/before.ts 07-switch-to-strategy/after.ts",
+    "07:forgotten": "node 07-switch-to-strategy/forgotten.js",
+    "08:before": "node 08-slow-under-load/start.js before",
+    "08:after": "node 08-slow-under-load/start.js after",
+    "09": "node 09-table-to-cards/make-pages.js"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
@@ -26,6 +48,12 @@
     "@stryker-mutator/core": "^10.3.0",
     "@stryker-mutator/vitest-runner": "^10.3.0",
     "@vitest/coverage-v8": "^5.1.2",
+    "dependency-cruiser": "^18.9.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "knip": "^6.59.0",
+    "typescript": "~5.9",
+    "typescript-eslint": "^8.79.0",
     "vitest": "^5.1.2"
   }
 }
