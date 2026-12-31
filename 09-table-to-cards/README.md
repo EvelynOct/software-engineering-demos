@@ -12,14 +12,13 @@ Open the pages in a browser and set the window to 360 × 640 in the developer to
 
 ## Tap test with a heat map
 
-`tap-test/index.html` lets real people try both card designs on one phone. Open the file in a browser. Each person does three small tasks with each design, and every second person starts with the other design.
+`tap-test/index.html` lets real people try the design on a phone. It also runs [online](https://evelynoct.github.io/software-engineering-demos/09-table-to-cards/tap-test/).
 
-After that, **Results** shows for each design:
+- **Free use:** one minute, one open situation, no instructions. The heat map shows which features people press most, and which ones nobody touches.
+- **Small tasks:** three short tasks with each card design. Every second person starts with the other design. This shows if people understand the page.
 
-- a heat map of where people tapped
-- what they tapped on, also the taps that did nothing
-- how many people finished each task, the seconds, the wrong taps and how easy it felt (1 to 7)
+**Results** shows the heat maps, the number of taps for each feature, how many people used it, and for the tasks also the seconds, the wrong taps and how easy it felt (1 to 7).
 
 Everything stays in that browser. Nothing is sent anywhere, and nobody types a name. Use the same phone for everyone.
 
-Add `?example` to the address to see a heat map with made-up taps.
+Add `?example` to the address to see the results with made-up taps.
