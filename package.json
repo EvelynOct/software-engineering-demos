@@ -29,6 +29,8 @@
     "05:lint": "cd 05-beyond-the-linter && eslint shop",
     "05:cycles": "cd 05-beyond-the-linter && depcruise --config depcruise.config.cjs shop",
     "05:unused": "cd 05-beyond-the-linter && knip --no-progress",
+    "05:slow": "cd 05-beyond-the-linter/slow-loop && eslint .",
+    "05:slow:time": "node 05-beyond-the-linter/slow-loop/run.js",
     "05:hotspots": "node 05-beyond-the-linter/hotspots.js",
     "06": "node 06-overdue-tasks/run.js",
     "06:test": "vitest run 06-overdue-tasks",
