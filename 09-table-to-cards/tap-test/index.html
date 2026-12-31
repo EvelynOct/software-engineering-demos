@@ -28,6 +28,10 @@ button{min-height:48px;border:1px solid #b9c1cf;background:#fff;color:inherit;bo
 table{border-collapse:collapse;width:100%;background:#fff;margin-top:10px}th,td{border:1px solid #d9dee7;padding:7px 8px;text-align:left;font-size:14px}
 .example{background:#fff3cd;border:2px dashed #b26a00;padding:10px 14px;font-weight:bold}
 .legend{height:12px;border-radius:6px;background:linear-gradient(90deg,#2b6cff,#22c55e,#facc15,#ef4444);margin:10px 0 2px}
+.tools{padding:12px 12px 0;display:grid;gap:8px}.tools .line2{display:flex;gap:6px;flex-wrap:wrap}
+.tools input{width:100%;min-height:48px;border:1px solid #b9c1cf;border-radius:6px;padding:10px 12px;font:inherit;background:#fff}
+.tools button{padding:8px 12px}.tools button[aria-pressed=true]{background:#1d2433;color:#fff}
+.zero td{color:#b3261e;font-weight:bold}
 </style>
 <main id="app"></main>
 <script>
@@ -76,6 +80,16 @@ const save = () => {
   }
 };
 let alertBox = '';
+const FREE_KEY = 'tap-test-free-v1';
+let free = [];
+try {
+  free = JSON.parse(localStorage.getItem(FREE_KEY)) ?? [];
+} catch {}
+const saveFree = () => {
+  try {
+    localStorage.setItem(FREE_KEY, JSON.stringify(free));
+  } catch {}
+};
 
 function listHtml(version, list) {
   if (version === 'cards') {
@@ -100,10 +114,14 @@ function home() {
   const next = people.length + 1;
   const first = next % 2 ? 'cards' : 'compact';
   app.innerHTML = `<div class="pad"><h1>Tap test</h1>${alertBox ? `<p class="example">${alertBox}</p>` : ''}
-<p>Two designs of the same list, three small tasks each. We are testing the design, not you.</p>
-<p class="muted">This phone saves where you tap and how long each task takes. It stays on this phone, without your name.</p>
-<button class="main" id="go">Start person ${next}</button>
-<div class="actions"><button id="results">Results (${people.length} ${people.length === 1 ? 'person' : 'people'})</button></div></div>`;
+<p>A small test of a page design. We are testing the design, not you.</p>
+<p class="muted">This phone saves where you tap and how long it takes. It stays on this phone, without your name.</p>
+<button class="main" id="free">Free use: start person ${free.length + 1}</button>
+<p class="muted">One minute. Use the page the way you want.</p>
+<button class="main" id="go">Small tasks: start person ${next}</button>
+<p class="muted">Six short tasks, three for each design.</p>
+<div class="actions"><button id="results">Results (free use: ${free.length}, tasks: ${people.length})</button></div></div>`;
+  document.getElementById('free').onclick = freeUse;
   document.getElementById('go').onclick = () => run([first, first === 'cards' ? 'compact' : 'cards']);
   document.getElementById('results').onclick = results;
 }
@@ -168,6 +186,125 @@ function doTask(version, list, task) {
   });
 }
 
+// ---- Free use: which feature do people choose by themselves? ----
+const FEATURES = {
+  search: 'Search',
+  filter: 'Status filter',
+  sort: 'Sort',
+  download: 'Download list',
+  name: 'Supplier name',
+  status: 'Status on the card',
+  values: 'Numbers on the card',
+  'empty space': 'Empty part of the card',
+  email: 'Email address',
+  back: 'Back to the list',
+};
+const SORTS = { name: 'Name', time: 'On time', left: 'Deliveries left' };
+const left = (s) => s[3].split(' of ').reduce((done, total) => total - done);
+
+const toolsHtml = (view) => `<div class="tools"><input type="search" placeholder="Search a supplier" aria-label="Search a supplier" data-f="search" data-spot="search" value="${view.search.replace(/[&<>"]/g, '')}">
+<div class="line2">${['All', 'At risk', 'Watch', 'Good'].map((x) => `<button data-f="filter" data-spot="filter ${x}" data-filter="${x}" aria-pressed="${view.filter === x}">${x}</button>`).join('')}</div>
+<div class="line2"><button data-f="sort" data-spot="sort">Sort: ${SORTS[view.sort]}</button><button data-f="download" data-spot="download">Download list</button></div></div>`;
+const detailHtml = (s) => `<div class="card"><div class="name">${s[0]}</div><p><button data-f="email" data-spot="email">${s[1]}</button></p>${LABELS.map((l, i) => `<div class="row"><span>${l}</span><span>${s[i + 2]}</span></div>`).join('')}</div><div class="pad"><button data-f="back" data-spot="back">Back to the list</button></div>`;
+
+function freeUse() {
+  app.innerHTML = `<div class="pad"><h1>You are the shop manager</h1><p>It is Monday morning. Check how your suppliers are doing, the way you would normally do it.</p>
+<p class="muted">You have one minute. There is no right or wrong way.</p><button class="main" id="ready">I am ready</button></div>`;
+  document.getElementById('ready').onclick = () => {
+    const list = LISTS[0];
+    const view = { search: '', filter: 'All', sort: 'name' };
+    const taps = [];
+    const start = performance.now();
+    let note = '';
+    const stop = () => {
+      clearTimeout(timer);
+      free.push({ seconds: Math.round((performance.now() - start) / 1000), taps });
+      saveFree();
+      app.innerHTML = '<div class="pad"><h1>Done, thank you!</h1><p>Please give the phone back.</p><button class="main" id="home">Back to the start</button></div>';
+      document.getElementById('home').onclick = home;
+    };
+    const timer = setTimeout(stop, 60_000);
+    const save = (feature, spot, element, event) => {
+      const box = element.getBoundingClientRect();
+      const inside = event.clientX || event.clientY; // a key press has no position
+      taps.push({ feature, spot, x: inside ? (event.clientX - box.left) / box.width : 0.5, y: inside ? (event.clientY - box.top) / box.height : 0.5 });
+    };
+    const cards = () => {
+      const shown = list
+        .map((s, i) => ({ s, i }))
+        .filter(({ s }) => (view.filter === 'All' || s[6] === view.filter) && s[0].toLowerCase().includes(view.search.toLowerCase()))
+        .sort((a, b) => (view.sort === 'time' ? parseInt(a.s[4]) - parseInt(b.s[4]) : view.sort === 'left' ? left(b.s) - left(a.s) : a.s[0].localeCompare(b.s[0])));
+      const holder = document.createElement('div');
+      holder.innerHTML = listHtml('compact', list);
+      const all = [...holder.children];
+      document.getElementById('cards').replaceChildren(...shown.map(({ i }) => all[i]));
+      if (!shown.length) document.getElementById('cards').innerHTML = '<p class="pad">No supplier found.</p>';
+    };
+    const screen = (html) => {
+      app.innerHTML = `<div class="task">Check how your suppliers are doing.</div><div id="free-area">${html}</div><div class="pad"><p class="muted" role="status">${note}</p><button id="stop">I am done</button></div>`;
+      note = '';
+      document.getElementById('stop').onclick = stop;
+    };
+    const showList = () => {
+      screen(`${toolsHtml(view)}<div id="cards"></div>`);
+      cards();
+      document.querySelector('[data-f=search]').oninput = (event) => {
+        view.search = event.target.value;
+        cards();
+      };
+      document.getElementById('free-area').onclick = (event) => {
+        const tool = event.target.closest('[data-f]');
+        if (tool) {
+          save(tool.dataset.f, tool.dataset.spot, tool, event);
+          if (tool.dataset.f === 'search') return;
+          if (tool.dataset.f === 'filter') view.filter = tool.dataset.filter;
+          if (tool.dataset.f === 'sort') view.sort = { name: 'time', time: 'left', left: 'name' }[view.sort];
+          if (tool.dataset.f === 'download') note = 'The list is saved. (This is only a test, so there is no real file.)';
+          return showList();
+        }
+        const card = event.target.closest('[data-card]');
+        if (!card) return;
+        save(event.target.closest('[data-part]')?.dataset.part ?? 'empty space', `card ${card.dataset.card}`, card, event);
+        showDetail(list[Number(card.dataset.card)]);
+      };
+    };
+    const showDetail = (s) => {
+      screen(detailHtml(s));
+      window.scrollTo(0, 0);
+      document.getElementById('free-area').onclick = (event) => {
+        const tool = event.target.closest('[data-f]');
+        if (!tool) return;
+        save(tool.dataset.f, tool.dataset.spot, tool, event);
+        if (tool.dataset.f === 'back') return showList();
+        note = 'A new email opens here. (This is only a test.)';
+        showDetail(s);
+      };
+    };
+    showList();
+    window.scrollTo(0, 0);
+  };
+}
+
+function freeResults(data) {
+  const taps = data.flatMap((p) => p.taps);
+  const section = document.createElement('section');
+  section.dataset.version = 'free';
+  const count = Object.entries(FEATURES)
+    .map(([key, title]) => ({ title, taps: taps.filter((t) => t.feature === key).length, people: data.filter((p) => p.taps.some((t) => t.feature === key)).length, first: data.filter((p) => p.taps[0]?.feature === key).length }))
+    .sort((a, b) => b.taps - a.taps);
+  section.innerHTML = `<h2>Free use: what do people press most?</h2><p>${data.length} ${data.length === 1 ? 'person' : 'people'}, one minute each</p>
+<div class="heat" id="heat-list">${toolsHtml({ search: '', filter: 'All', sort: 'name' })}${listHtml('compact', LISTS[0])}</div>
+<div class="legend"></div><div class="top muted"><span>few taps</span><span>many taps</span></div>
+<p class="muted">After opening a supplier:</p><div class="heat" id="heat-detail">${detailHtml(LISTS[0][3])}</div>
+<table><tr><th>Feature</th><th>Taps</th><th>People who used it</th><th>First tap</th></tr>${count.map((c) => `<tr${c.taps ? '' : ' class="zero"'}><td>${c.title}</td><td>${c.taps}</td><td>${c.people} of ${data.length}</td><td>${c.first}</td></tr>`).join('')}</table>`;
+  document.getElementById('versions').append(section);
+  for (const [id, spots] of [['heat-list', (t) => !['email', 'back'].includes(t.spot)], ['heat-detail', (t) => ['email', 'back'].includes(t.spot)]]) {
+    const box = document.getElementById(id);
+    box.inert = true;
+    drawHeat(box, taps.filter(spots), (t) => (t.spot.startsWith('card ') ? box.querySelector(`[data-card="${t.spot.slice(5)}"]`) : box.querySelector(`[data-spot="${t.spot}"]`)));
+  }
+}
+
 function askEase() {
   return new Promise((resolve) => {
     app.innerHTML = `<div class="pad"><h1>How easy or difficult was that?</h1><div class="scale">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button>${n}</button>`).join('')}</div><div class="top muted"><span>1 very difficult</span><span>7 very easy</span></div></div>`;
@@ -181,7 +318,7 @@ const median = (numbers) => {
   return s.length % 2 ? s[m] : Math.round(((s[m - 1] + s[m]) / 2) * 10) / 10;
 };
 
-function drawHeat(box, taps) {
+function drawHeat(box, taps, find) {
   const width = box.clientWidth;
   const height = box.clientHeight;
   const canvas = document.createElement('canvas');
@@ -191,9 +328,10 @@ function drawHeat(box, taps) {
   const cards = [...box.querySelectorAll('[data-card]')];
   const strength = Math.max(0.22, 0.6 / Math.sqrt(Math.max(1, taps.length / 8)));
   for (const tap of taps) {
-    const card = cards[tap.card];
-    const x = card.offsetLeft + tap.x * card.offsetWidth;
-    const y = card.offsetTop + tap.y * card.offsetHeight;
+    const area = (find ? find(tap) : cards[tap.card]).getBoundingClientRect();
+    const frame = box.getBoundingClientRect();
+    const x = area.left - frame.left + tap.x * area.width;
+    const y = area.top - frame.top - box.clientTop + tap.y * area.height;
     const g = ctx.createRadialGradient(x, y, 0, x, y, 30);
     g.addColorStop(0, `rgba(0,0,0,${strength})`);
     g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -222,16 +360,18 @@ function results() {
   const data = isExample ? examplePeople() : people;
   const all = data.flatMap((p) => p.tasks);
   app.innerHTML = `<div class="pad"><h1>Results</h1>${isExample ? '<p class="example">Example: these taps are made up. No real people.</p>' : ''}
-<p>${data.length} ${data.length === 1 ? 'person' : 'people'}</p><div id="versions"></div>
+<div id="versions"></div>
 <div class="actions"><button id="home">Back</button>${isExample ? '' : '<button id="download">Download results</button><button id="clear">Delete all results</button>'}</div></div>`;
-  for (const [version, title] of Object.entries(VERSIONS)) {
+  const freeData = isExample ? exampleFree() : free;
+  if (freeData.length || !data.length) freeResults(freeData);
+  for (const [version, title] of data.length ? Object.entries(VERSIONS) : []) {
     const tasks = all.filter((t) => t.version === version);
     const taps = tasks.flatMap((t) => t.taps);
     const parts = {};
     for (const t of taps) parts[t.part] = (parts[t.part] ?? 0) + 1;
     const section = document.createElement('section');
     section.dataset.version = version;
-    section.innerHTML = `<h2>${title}</h2><div class="heat">${listHtml(version, LISTS[0])}</div><div class="legend"></div><div class="top muted"><span>few taps</span><span>many taps</span></div>
+    section.innerHTML = `<h2>Tasks: ${title}</h2><p>${data.length} ${data.length === 1 ? 'person' : 'people'}</p><div class="heat">${listHtml(version, LISTS[0])}</div><div class="legend"></div><div class="top muted"><span>few taps</span><span>many taps</span></div>
 <table><tr><th>Tapped on</th><th>Taps</th></tr>${Object.entries(parts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<tr><td>${k}</td><td>${n}</td></tr>`).join('') || '<tr><td colspan="2">No taps yet</td></tr>'}</table>
 <table><tr><th>Task</th><th>Worked</th><th>Seconds (median)</th><th>Wrong taps</th><th>Ease 1 to 7</th></tr>${TASKS.map(({ name }) => {
       const t = tasks.filter((x) => x.task === name);
@@ -247,14 +387,16 @@ function results() {
   if (isExample) return;
   document.getElementById('download').onclick = () => {
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(people, null, 2)], { type: 'application/json' }));
+    link.href = URL.createObjectURL(new Blob([JSON.stringify({ free, tasks: people }, null, 2)], { type: 'application/json' }));
     link.download = 'tap-test-results.json';
     link.click();
   };
   document.getElementById('clear').onclick = (event) => {
     if (event.target.dataset.sure) {
       people = [];
+      free = [];
       save();
+      saveFree();
       home();
       return;
     }
@@ -281,6 +423,21 @@ function examplePeople() {
       ];
     }),
   }));
+}
+
+function exampleFree() {
+  const t = (feature, spot, x = 0.5, y = 0.5) => ({ feature, spot, x, y });
+  const risk = (x) => t('filter', 'filter At risk', x, 0.5);
+  const pine = (x, y) => t('name', 'card 3', x, y);
+  const back = (x) => t('back', 'back', x, 0.5);
+  return [
+    [risk(0.4), pine(0.2, 0.22), t('email', 'email', 0.4), back(0.5), t('filter', 'filter Watch', 0.5)],
+    [risk(0.5), pine(0.25, 0.2), back(0.4), t('filter', 'filter All', 0.5), risk(0.6)],
+    [t('status', 'card 3', 0.86, 0.22), back(0.5), risk(0.5), pine(0.2, 0.25), t('email', 'email', 0.5)],
+    [risk(0.55), pine(0.3, 0.2), t('email', 'email', 0.45), back(0.45)],
+    [t('search', 'search', 0.3), risk(0.45), pine(0.2, 0.2), back(0.5), t('filter', 'filter Watch', 0.4), t('name', 'card 2', 0.25, 0.22)],
+    [risk(0.5), t('status', 'card 3', 0.84, 0.2), t('email', 'email', 0.5), back(0.5)],
+  ].map((taps) => ({ seconds: 60, taps }));
 }
 
 if (isExample) results();
