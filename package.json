@@ -1,0 +1,21 @@
+{
+  "name": "software-engineering-demos",
+  "version": "1.0.0",
+  "description": "Small demos for the Break, Fix, Learn blog",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "01:before": "node 01-invisible-character/start.js before",
+    "01:after": "node 01-invisible-character/start.js after",
+    "01:test:before": "node 01-invisible-character/run-tests.js before",
+    "01:test:after": "node 01-invisible-character/run-tests.js after"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "express": "^5.3.0",
+    "helmet": "^9.0.0"
+  }
+}
